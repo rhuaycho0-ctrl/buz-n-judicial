@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UNIOR DERECHO - Casillero Judicial</title>
+    <!-- Cargamos Tailwind CSS para el diseño hermoso tipo la foto 5677.jpg -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cargamos Alpine.js que es una maravilla para que todo funcione sin romperse -->
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-[#8B1E14] via-[#C0392B] to-[#5C110B] text-white font-sans flex flex-col justify-between"
+      x-data="sistemaNotificaciones()">
+
+    <!-- CABECERA INSTITUCIONAL -->
+    <header class="bg-black/30 p-4 rounded-b-xl border-b border-white/10 flex justify-between items-center flex-wrap gap-2 shadow-lg">
+        <div>
+            <h1 class="text-lg font-bold text-yellow-400">🎓 UNIOR DERECHO</h1>
+            <p class="text-[10px] uppercase text-gray-300 tracking-wider">Casillero Judicial en la Nube</p>
+        </div>
+        <div class="flex gap-2">
+            <button @click="isAdmin = false; vista = 'buscar'" 
+                    :class="!isAdmin && vista === 'buscar' ? 'bg-yellow-500 text-black' : 'bg-white/10'"
+                    class="px-3 py-1 rounded text-xs font-bold transition">
+                Consultar
+            </button>
+            <button @click="vista = isAdmin ? 'panel' : 'login'" 
+                    class="px-3 py-1 bg-black/40 text-yellow-400 text-xs rounded font-bold border border-yellow-500/30">
+                <span x-text="isAdmin ? '⚙️ Panel' : '🔒 Admin'"></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- BANNER ESTILO IMAGEN DERECHO -->
+    <div class="text-center my-2 select-none opacity-20">
+        <h2 class="text-5xl font-black tracking-widest text-white">DERECHO</h2>
+    </div>
+
+    <!-- CUERPO PRINCIPAL -->
+    <main class="flex-1 max-w-md w-full mx-auto px-4 my-4">
+        
+        <!-- Estado de Carga -->
+        <template x-if="cargando">
+            <p class="text-center text-xs text-yellow-400 animate-pulse my-4">🔄 Sincronizando datos con la nube...</p>
+        </template>
+
+        <!-- VISTA 1: BÚSQUEDA GENERAL (ALUMNOS) -->
+        <template x-if="vista === 'buscar'">
+            <div class="space-y-4">
+                <div class="bg-black/30 p-5 rounded-xl border border-white/10 text-center shadow-md">
+                    <h3 class="text-sm font-bold text-yellow-400 mb-2">Buscar Cédula de Notificación</h3>
+                    <p class="text-[11px] text-gray-300 mb-3">Introduce tu número de Cédula de Identidad (CI)</p>
+                    <input type="text" placeholder="Ej: 1234567" x-model="busqueda" 
+                           class="w-full p-2.5 rounded bg-gray-900 border border-white/20 text-center text-sm font-mono text-white outline-none focus:border-yellow-400">
+                </div>
+
+                <!-- Resultados -->
+                <div class="space-y-3" x-show="busqueda.trim() !== ''">
+                    <!-- Si no encuentra nada -->
+                    <template x-if="filtrarNotificaciones().length === 0">
+                        <p class="text-center text-xs text-gray-400 py-6 bg-white/5 rounded border border-dashed border-white/10">
+                            📭 No tienes autos, fallos ni audiencias programadas en este ciclo.
+                        </p>
+                    </template>
+                    
+                    <!-- Tarjetas encontradas -->
+                    <template x-for="n in filtrarNotificaciones()" :key="n.id">
+                        <div class="bg-gray-950/90 border-l-4 border-yellow-500 p-4 rounded-r-xl space-y-2 text-xs text-left shadow-lg">
+                          <div class="font-bold text-yellow-400 text-sm border-b border-white/10 pb-1" x-text="n.tipo"></div>
+                          <p><strong>NUREJ / Exp:</strong> <span class="font-mono text-gray-200" x-text="n.nurej"></span></p>
+                          <p><strong>Causa:</strong> <span class="italic text-gray-300" x-text="n.caratula"></span></p>
+                          <div class="bg-black/40 p-2.5 rounded text-xs font-serif text-gray-200 whitespace-pre-wrap border border-white/5 leading-relaxed" x-text="n.detalle"></div>
+                          <p class="text-[9px] text-gray-500 text-right font-mono" x-text="'Oficial: ' + n.fecha"></p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
+
+        <!-- VISTA 2: LOGIN ADMINISTRADOR -->
+        <template x-if="vista === 'login'">
+            <div class="bg-black/40 p-5 rounded-xl border border-yellow-500/30 text-center max-w-sm mx-auto shadow-xl">
+                <h3 class="text-sm font-bold text-white mb-2">Acceso de Control Directo</h3>
+                <p class="text-[11px] text-gray-400 mb-4">Solo para docentes o secretarios de la UNIOR</p>
+                <input type="password" placeholder="Escribe la clave maestra" x-model="pin" 
+                       class="w-full p-2.5 rounded bg-gray-900 text-center text-sm border border-white/20 mb-3 text-white outline-none">
+                <button @click="loginAdmin()" class="w-full py-2 bg-red-700 hover:bg-red-600 transition rounded text-xs font-bold uppercase tracking-wider">
+                    Tomar Control
+                </button>
+            </div>
+        </template>
+
+        <!-- VISTA 3: PANEL DEL ADMINISTRADOR (LO QUE TÚ VES) -->
+        <template x-if="vista === 'panel' && isAdmin">
+            <div class="space-y-4">
+                <div class="flex justify-between items-center bg-black/40 p-3 rounded-lg border border-white/10 text-xs">
+                    <span class="font-bold text-green-400">🟢 Base Sincronizada</span>
+                    <button @click="vista = 'crear'" class="bg-yellow-500 text-black px-3 py-1.5 rounded font-bold uppercase tracking-wide text-[11px] hover:bg-yellow-400">
+                        ➕ Notificar Caso
+                    </button>
+                </div>
+                
+                <div class="space-y-2">
+                    <h4 class="text-xs font-bold text-gray-300 uppercase tracking-widest">Registros en el Servidor (<span x-text="notificaciones.length"></span>)</h4>
+                    <template x-if="notificaciones.length === 0">
+                        <p class="text-center text-xs text-gray-400 py-4">No hay registros subidos a internet.</p>
+                    </template>
+                    <template x-for="n in notificaciones" :key="n.id">
+                        <div class="bg-white/5 p-3 rounded-lg border border-white/5 flex justify-between items-center text-xs text-left">
+                            <div>
+                                <p class="font-bold text-yellow-400" x-text="n.tipo"></p>
+                                <p class="text-[11px] text-gray-400" x-text="'CI Destino: ' + n.ci + ' | Exp: ' + n.nurej"></p>
+                            </div>
+                            <button @click="borrarNotificacion(n.id)" class="text-red-400 text-xs underline p-2 hover:text-red-300">
+                                Borrar
+                            </button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
+
+        <!-- VISTA 4: FORMULARIO PARA CREAR NOTIFICACIONES -->
+        <template x-if="vista === 'crear' && isAdmin">
+            <div class="bg-black/40 p-4 rounded-xl border border-white/10 text-xs space-y-3 text-left shadow-lg">
+                <div class="flex justify-between items-center border-b border-white/10 pb-1">
+                    <h3 class="font-bold text-yellow-400 text-sm">Emitir Cédula de Notificación</h3>
+                    <button @click="vista = 'panel'" class="text-gray-400 underline text-[11px]">Volver</button>
+                </div>
+                <div>
+                    <label class="block mb-1 text-[10px] text-yellow-500 font-bold uppercase">Tipo de Actuación</label>
+                    <select x-model="form.tipo" class="w-full p-2 bg-gray-900 border border-white/20 rounded text-white">
+                        <option value="📅 Señalamiento de Audiencia">📅 Señalamiento de Audiencia</option>
+                        <option value="📄 Auto (Interlocutorio)">📄 Auto (Interlocutorio)</option>
+                        <option value="⚖️ Fallo / Sentencia">⚖️ Fallo / Sentencia</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block mb-1 text-[10px] text-yellow-500 font-bold uppercase">CI del Alumno / Notificado *</label>
+                    <input type="text" placeholder="Ej: 1234567" x-model="form.ci" class="w-full p-2 bg-gray-900 border border-white/20 rounded text-white font-mono">
+                </div>
+                <div>
+                    <label class="block mb-1 text-[10px] text-yellow-500 font-bold uppercase">NUREJ / Código de Causa *</label>
+                    <input type="text" placeholder="Ej: 2026-4011" x-model="form.nurej" class="w-full p-2 bg-gray-900 border border-white/20 rounded text-white">
+                </div>
+                <div>
+                    <label class="block mb-1 text-[10px] text-yellow-500 font-bold uppercase">Carátula del Proceso</label>
+                    <input type="text" placeholder="Ej: Min. Público vs Quispe" x-model="form.caratula" class="w-full p-2 bg-gray-900 border border-white/20 rounded text-white">
+                </div>
+                <div>
+                    <label class="block mb-1 text-[10px] text-yellow-500 font-bold uppercase">Dictamen / Detalles de la Notificación *</label>
+                    <textarea rows="4" placeholder="Escribe aquí los detalles..." x-model="form.detalle" class="w-full p-2 bg-gray-900 border border-white/20 rounded text-white font-serif text-sm"></textarea>
+                </div>
+                <button @click="publicarNotificacion()" class="w-full py-2.5 bg-yellow-500 text-black font-bold uppercase rounded tracking-wider mt-2 active:scale-95 transition">
+                    🔏 Publicar en Internet
+                </button>
+            </div>
+        </template>
+
+    </main>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="bg-black/30 text-center py-3 rounded-t-xl border-t border-white/5 text-[10px] text-gray-400 px-4">
+        Universidad Privada de Oruro — UNIOR Derecho · Conexión Global Nube
+    </footer>
+
+    <!-- LÓGICA DE CONTROL OPERATIVA -->
+    <script>
+        function sistemaNotificaciones() {
+            return {
+                vista: 'buscar',
+                pin: '',
+                isAdmin: false,
+                busqueda: '',
+                cargando: true,
+                notificaciones: [],
+                form: { tipo: '📅 Señalamiento de Audiencia', ci: '', nurej: '', caratula: '', detalle: '' },
+                // URL fija de almacenamiento en la nube privada
+                BIN_URL: 'https://api.jsonbin.io/v3/b/66621377e41b4d34e4004944',
+
+                init() {
+                    // Descarga los datos guardados en internet de manera automática al abrir la app
+                    fetch(this.BIN_URL, { headers: { "X-Bin-Meta": "false" } })
+                        .then(res => res.json())
+                        .then(data => {
+                            this.notificaciones = Array.isArray(data) ? data : [];
+                            this.cargando = false;
+                        })
+                        .catch(() => { this.cargando = false; });
+                },
+
+                filtrarNotificaciones() {
+                    return this.notificaciones.filter(n => n.ci.trim() === this.busqueda.trim());
+                },
+
+                loginAdmin() {
+                    // Clave maestra de control
+                    if (this.pin === 'unior2026') {
+                        this.isAdmin = true;
+                        this.vista = 'panel';
+                    } else {
+                        alert('Código PIN Incorrecto');
+                    }
+                },
+
+                guardarEnNube() {
+                    this.cargando = true;
+                    fetch(this.BIN_URL, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(this.notificaciones)
+                    }).then(() => { this.cargando = false; });
+                },
+
+                publicarNotificacion() {
+                    if(!this.form.ci || !this.form.nurej || !this.form.detalle) {
+                        return alert('Por favor rellena los campos obligatorios (*)');
+                    }
+                    
+                    const nueva = {
+                        id: 'NOT-' + Date.now(),
+                        tipo: this.form.tipo,
+                        ci: this.form.ci,
+                        nurej: this.form.nurej,
+                        caratula: this.form.caratula || 'Sin Carátula',
+                        detalle: this.form.detalle,
+                        fecha: new Date().toLocaleString('es-BO')
+                    };
+
+                    this.notificaciones.unshift(nueva);
+                    this.guardarEnNube();
+                    this.vista = 'panel';
+                    
+                    // Limpiar formulario
+                    this.form = { tipo: '📅 Señalamiento de Audiencia', ci: '', nurej: '', caratula: '', detalle: '' };
+                },
+
+                borrarNotificacion(id) {
+                    if (confirm('¿Deseas eliminar permanentemente esta notificación del servidor?')) {
+                        this.notificaciones = this.notificaciones.filter(x => x.id !== id);
+                        this.guardarEnNube();
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
